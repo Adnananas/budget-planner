@@ -33,3 +33,21 @@ An anonymous user can add income and expenses and see the current balance.
 - Tue/Wed: Pipeline set up, backend endpoints started
 - Thu: Frontend connected, unit tests written
 - Fri: Release v1.0, smoke test, documentation
+
+## Sprint Planning Meeting
+
+- **Date:** 01.12.2026
+- **Participants:** Person A, Person B
+- **Duration:** 15 minutes
+
+### Discussed
+
+- Sprint goal and scope (6 stories, 14 story points)
+- Distribution of the stories between the team members
+- Definition of Done
+
+### Decisions
+
+- US-01, US-02, US-08 are implemented by Person A.
+- US-06, US-07, US-09 are implemented by Person B.
+- Pull requests are reviewed by the other team member.
