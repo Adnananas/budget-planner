@@ -17,8 +17,8 @@ public class TransactionService {
 
     private final Map<String, List<Transaction>> store = new ConcurrentHashMap<>();
 
-    public Transaction add(String userId, TransactionType type, BigDecimal amount,
-                           LocalDate date, String description, String category) {
+    private Transaction build(UUID id, TransactionType type, BigDecimal amount,
+                              LocalDate date, String description, String category) {
         if (type == null) {
             throw new IllegalArgumentException("Type is required");
         }
@@ -33,10 +33,35 @@ public class TransactionService {
             throw new IllegalArgumentException("An expense needs a category");
         }
         LocalDate effectiveDate = date != null ? date : LocalDate.now();
-        Transaction transaction = new Transaction(
-                UUID.randomUUID(), type, rounded, effectiveDate, description, category);
-        store.computeIfAbsent(userId, _ -> new CopyOnWriteArrayList<>()).add(transaction);
+        return new Transaction(id, type, rounded, effectiveDate, description, category);
+    }
+
+    public Transaction add(String userId, TransactionType type, BigDecimal amount,
+                           LocalDate date, String description, String category) {
+        Transaction transaction = build(UUID.randomUUID(), type, amount, date, description, category);
+        store.computeIfAbsent(userId, id -> new CopyOnWriteArrayList<>()).add(transaction);
         return transaction;
+    }
+
+    public Transaction update(String userId, UUID id, TransactionType type, BigDecimal amount,
+                              LocalDate date, String description, String category) {
+        List<Transaction> list = store.getOrDefault(userId, new CopyOnWriteArrayList<>());
+        for (int i = 0; i < list.size(); i++) {
+            if (list.get(i).id().equals(id)) {
+                Transaction updated = build(id, type, amount, date, description, category);
+                list.set(i, updated);
+                return updated;
+            }
+        }
+        throw new IllegalArgumentException("Transaction not found");
+    }
+
+    public void delete(String userId, UUID id) {
+        boolean removed = store.getOrDefault(userId, new CopyOnWriteArrayList<>())
+                .removeIf(t -> t.id().equals(id));
+        if (!removed) {
+            throw new IllegalArgumentException("Transaction not found");
+        }
     }
 
     public List<Transaction> list(String userId) {

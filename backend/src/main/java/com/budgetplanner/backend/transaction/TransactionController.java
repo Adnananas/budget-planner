@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api")
@@ -46,4 +47,18 @@ public class TransactionController {
     public ResponseEntity<Map<String, String>> handleBadRequest(IllegalArgumentException e) {
         return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
     }
+
+    @PutMapping("/transactions/{id}")
+    public Transaction update(@RequestHeader("X-User-Id") String userId,
+                              @PathVariable UUID id, @RequestBody CreateRequest request) {
+        return service.update(userId, id, request.type(), request.amount(),
+                request.date(), request.description(), request.category());
+    }
+
+    @DeleteMapping("/transactions/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@RequestHeader("X-User-Id") String userId, @PathVariable UUID id) {
+        service.delete(userId, id);
+    }
+
 }

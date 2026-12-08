@@ -5,6 +5,7 @@
     getTransactions,
     getBalance,
     addTransaction,
+    deleteTransaction,
     type Transaction,
     type TransactionType,
   } from './lib/api';
@@ -30,10 +31,12 @@
   onMount(async () => {
     try {
       let id = localStorage.getItem('userId');
+
       if (!id) {
         id = await createUser();
         localStorage.setItem('userId', id);
       }
+
       userId = id;
       await refresh();
     } catch (e) {
@@ -44,6 +47,7 @@
   async function submit(event: Event) {
     event.preventDefault();
     error = '';
+
     try {
       await addTransaction(userId, {
         type,
@@ -52,8 +56,10 @@
         description,
         category: type === 'EXPENSE' ? category : null,
       });
+
       amount = '';
       description = '';
+
       await refresh();
     } catch (e) {
       error = e instanceof Error ? e.message : 'Something went wrong';
@@ -62,6 +68,17 @@
 
   function format(value: number): string {
     return value.toFixed(2) + ' €';
+  }
+
+  async function remove(id: string) {
+    error = '';
+
+    try {
+      await deleteTransaction(userId, id);
+      await refresh();
+    } catch (e) {
+      error = e instanceof Error ? e.message : 'Something went wrong';
+    }
   }
 </script>
 
@@ -91,7 +108,13 @@
 
     <label>
       Amount (€)
-      <input type="number" step="0.01" min="0" bind:value={amount} required />
+      <input
+              type="number"
+              step="0.01"
+              min="0"
+              bind:value={amount}
+              required
+      />
     </label>
 
     <label>
@@ -120,24 +143,35 @@
 
   <section>
     <h2>Transactions</h2>
+
     {#if transactions.length === 0}
       <p class="hint">No transactions yet.</p>
     {:else}
       <table>
         <thead>
-          <tr><th>Date</th><th>Description</th><th>Category</th><th class="num">Amount</th></tr>
+        <tr>
+          <th>Date</th>
+          <th>Description</th>
+          <th>Category</th>
+          <th class="num">Amount</th>
+          <th></th>
+        </tr>
         </thead>
+
         <tbody>
-          {#each transactions as t (t.id)}
-            <tr>
-              <td>{t.date}</td>
-              <td>{t.description ?? ''}</td>
-              <td>{t.category ?? '-'}</td>
-              <td class="num" class:income={t.type === 'INCOME'}>
-                {t.type === 'INCOME' ? '+' : '-'}{format(t.amount)}
-              </td>
-            </tr>
-          {/each}
+        {#each transactions as t (t.id)}
+          <tr>
+            <td>{t.date}</td>
+            <td>{t.description ?? ''}</td>
+            <td>{t.category ?? '-'}</td>
+            <td class="num" class:income={t.type === 'INCOME'}>
+              {t.type === 'INCOME' ? '+' : '-'}{format(t.amount)}
+            </td>
+            <td>
+              <button onclick={() => remove(t.id)}>Delete</button>
+            </td>
+          </tr>
+        {/each}
         </tbody>
       </table>
     {/if}
@@ -145,17 +179,72 @@
 </main>
 
 <style>
-  main { max-width: 640px; margin: 0 auto; padding: 1rem; text-align: left; }
-  .hint { opacity: 0.7; }
-  .balance { display: flex; justify-content: space-between; align-items: center;
-    padding: 1rem; border-radius: 8px; background: #e8f5e9; color: #1b5e20; font-size: 1.2rem; }
-  .balance.negative { background: #ffebee; color: #b71c1c; }
-  .error { color: #b71c1c; }
-  form { display: grid; gap: 0.75rem; margin: 1.5rem 0; }
-  label { display: grid; gap: 0.25rem; }
-  input, select, button { padding: 0.5rem; font-size: 1rem; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { padding: 0.4rem; border-bottom: 1px solid #8884; text-align: left; }
-  .num { text-align: right; }
-  .income { color: #2e7d32; }
+  main {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 1rem;
+    text-align: left;
+  }
+
+  .hint {
+    opacity: 0.7;
+  }
+
+  .balance {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1rem;
+    border-radius: 8px;
+    background: #e8f5e9;
+    color: #1b5e20;
+    font-size: 1.2rem;
+  }
+
+  .balance.negative {
+    background: #ffebee;
+    color: #b71c1c;
+  }
+
+  .error {
+    color: #b71c1c;
+  }
+
+  form {
+    display: grid;
+    gap: 0.75rem;
+    margin: 1.5rem 0;
+  }
+
+  label {
+    display: grid;
+    gap: 0.25rem;
+  }
+
+  input,
+  select,
+  button {
+    padding: 0.5rem;
+    font-size: 1rem;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  th,
+  td {
+    padding: 0.4rem;
+    border-bottom: 1px solid #8884;
+    text-align: left;
+  }
+
+  .num {
+    text-align: right;
+  }
+
+  .income {
+    color: #2e7d32;
+  }
 </style>
