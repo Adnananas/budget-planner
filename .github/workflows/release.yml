@@ -1,3 +1,4 @@
+
 name: Release
 
 on:
@@ -28,7 +29,7 @@ jobs:
 
       - name: Build backend
         working-directory: backend
-        run: mvn -B package
+        run: mvn -B clean verify package
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -44,11 +45,12 @@ jobs:
           npm run build
 
       - name: Zip frontend distribution
-        run: cd frontend/dist && zip -r ../../frontend-dist.zip .
+        run: |
+          cd frontend/dist
+          zip -r ../../frontend-dist.zip .
 
       - name: Generate checksums
         run: |
-          # Erstellt eine SHA256SUMS-Datei für alle relevanten Artefakte
           sha256sum backend/target/*.jar frontend-dist.zip > SHA256SUMS
 
       - name: Upload assets to release

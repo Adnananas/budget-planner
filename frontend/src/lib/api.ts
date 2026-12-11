@@ -1,4 +1,4 @@
-const BASE = 'http://localhost:8080/api';
+const BASE = import.meta.env.VITE_API_URL || `http://${window.location.hostname}:8080/api`;
 
 export type TransactionType = 'INCOME' | 'EXPENSE';
 
@@ -47,4 +47,12 @@ export async function getBalance(userId: string): Promise<number> {
 
 export function addTransaction(userId: string, data: NewTransaction): Promise<Transaction> {
     return request<Transaction>('/transactions', { method: 'POST', body: JSON.stringify(data) }, userId);
+}
+
+export async function deleteTransaction(userId: string, id: string): Promise<void> {
+    const response = await fetch(`${BASE}/transactions/${id}`, {
+        method: 'DELETE',
+        headers: { 'X-User-Id': userId },
+    });
+    if (!response.ok) throw new Error(`Delete failed (${response.status})`);
 }

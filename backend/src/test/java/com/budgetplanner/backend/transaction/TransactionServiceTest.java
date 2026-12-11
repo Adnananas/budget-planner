@@ -65,5 +65,41 @@ class TransactionServiceTest {
         assertThrows(IllegalArgumentException.class, () ->
                 service.add("u1", TransactionType.INCOME, new BigDecimal("0.004"), null, "x", null));
     }
-    
+
+    @Test
+    void deleteRemovesTransactionAndUpdatesBalance() {
+        Transaction t = service.add("u1", TransactionType.INCOME, BigDecimal.TEN, null, "x", null);
+        service.delete("u1", t.id());
+
+        assertEquals(BigDecimal.ZERO, service.balance("u1"));
+        assertTrue(service.list("u1").isEmpty());
+    }
+
+    @Test
+    void deleteUnknownTransactionFails() {
+        assertThrows(IllegalArgumentException.class,
+                () -> service.delete("u1", java.util.UUID.randomUUID()));
+    }
+
+    @Test
+    void updateChangesAmountAndBalance() {
+        Transaction t = service.add("u1", TransactionType.INCOME, BigDecimal.TEN, null, "x", null);
+        service.update("u1", t.id(), TransactionType.INCOME, new BigDecimal("25"), null, "y", null);
+
+        assertEquals(new BigDecimal("25.00"), service.balance("u1"));
+    }
+
+    @Test
+    void updateUnknownTransactionFails() {
+        assertThrows(IllegalArgumentException.class, () -> service.update("u1", java.util.UUID.randomUUID(),
+                TransactionType.INCOME, BigDecimal.TEN, null, "x", null));
+    }
+
+    @Test
+    void updateKeepsValidationRules() {
+        Transaction t = service.add("u1", TransactionType.INCOME, BigDecimal.TEN, null, "x", null);
+        assertThrows(IllegalArgumentException.class, () -> service.update("u1", t.id(),
+                TransactionType.INCOME, BigDecimal.ZERO, null, "x", null));
+    }
+
 }
