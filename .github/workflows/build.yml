@@ -8,27 +8,32 @@ on:
       - '**.md'
       - 'docs/**'
       - '.github/ISSUE_TEMPLATE/**'
+
   pull_request:
     paths-ignore:
       - '**.md'
       - 'docs/**'
       - '.github/ISSUE_TEMPLATE/**'
 
-# Bricht veraltete Läufe für denselben PR/Branch ab.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Minimale Standardberechtigungen
 permissions:
   contents: read
 
 jobs:
+
+  # ============================
+  # BACKEND - JAVA 25 / MAVEN
+  # ============================
   backend:
     name: Build backend (Java, Maven)
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v6
+      - name: Checkout repository
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
@@ -41,7 +46,7 @@ jobs:
 
       - name: Build and test
         working-directory: backend
-        run: mvn -B package
+        run: mvn -B clean verify
 
       - name: SonarCloud analysis
         working-directory: backend
@@ -50,16 +55,21 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: >
           mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
-          -Dsonar.projectKey=<ORG>_budget-planner
-          -Dsonar.organization=<ORG>
+          -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
+          -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
           -Dsonar.host.url=https://sonarcloud.io
           -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
 
+  # ============================
+  # FRONTEND - NODE 24
+  # ============================
   frontend:
     name: Build frontend (Svelte, TypeScript)
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v6
+      - name: Checkout repository
+        uses: actions/checkout@v6
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -72,21 +82,39 @@ jobs:
         working-directory: frontend
         run: npm ci
 
-      - name: Build
+      - name: Build frontend
         working-directory: frontend
         run: npm run build
 
+  # ============================
+  # DOCKER
+  # ============================
   docker:
     name: Docker images
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
       - name: Build backend image
         run: docker build -t budget-backend ./backend
+
       - name: Build frontend image
         run: docker build -t budget-frontend ./frontend
-      - name: Run backend container and check API
+
+      - name: Run backend container
+        run: docker run -d --name backend -p 8080:8080 budget-backend
+
+      - name: Check backend API
         run: |
-          docker run -d --name backend -p 8080:8080 budget-backend
-          for i in $(seq 1 30); do curl -sf -X POST http://localhost:8080/api/users && break; sleep 2; done
-          curl -sf -X POST http://localhost:8080/api/users
+          for i in $(seq 1 30); do
+            if curl -sf -X POST http://localhost:8080/api/users; then
+              echo "Backend API is responding"
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "Backend API did not become available"
+          docker logs backend
+          exit 1
