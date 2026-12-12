@@ -29,7 +29,8 @@
 	<properties>
 		<java.version>25</java.version>
 		<maven.compiler.release>25</maven.compiler.release>
-		<jacoco.version>0.8.14</jacoco.version>
+		<jacoco.version>0.8.16</jacoco.version>
+		<mockito.version>5.21.0</mockito.version>
 	</properties>
 	<dependencies>
 		<dependency>
