@@ -1,0 +1,36 @@
+name: Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to redeploy (for example v1.1.0)'
+        required: true
+
+jobs:
+  rollback:
+    name: Redeploy an earlier release
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.inputs.tag }}
+    steps:
+      - name: Lowercase owner
+        run: echo "OWNER=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_ENV"
+
+      - name: Redeploy images of the chosen tag
+        env:
+          RENDER_BACKEND_HOOK: ${{ secrets.RENDER_BACKEND_HOOK }}
+          RENDER_FRONTEND_HOOK: ${{ secrets.RENDER_FRONTEND_HOOK }}
+        run: |
+          deploy() {
+            HOOK="$1"; IMAGE="$2"
+            if [ -z "$HOOK" ]; then
+              echo "No deploy hook configured, skipping $IMAGE"
+              return 0
+            fi
+            ENC=$(python3 -c "import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=''))" "$IMAGE")
+            curl -fsS -X POST "${HOOK}&imgURL=${ENC}"
+            echo
+          }
+          deploy "$RENDER_BACKEND_HOOK" "ghcr.io/${OWNER}/budget-backend:${TAG}"
+          deploy "$RENDER_FRONTEND_HOOK" "ghcr.io/${OWNER}/budget-frontend:${TAG}"
