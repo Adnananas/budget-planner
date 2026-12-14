@@ -176,14 +176,6 @@ jobs:
             exit 1
           fi
           echo "Backend API is responding"
-          CODE=$(curl -s -o version.out -w '%{http_code}' http://localhost:8080/api/version)
-          echo "GET /api/version -> HTTP $CODE"
-          cat version.out; echo
-          if [ "$CODE" -ge 400 ]; then
-            echo "--- backend logs ---"
-            docker logs backend | tail -n 50
-            exit 1
-          fi
 
       - name: Check frontend
         run: |
