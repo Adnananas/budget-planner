@@ -69,21 +69,22 @@ jobs:
           APP_PID=$!
           trap 'kill $APP_PID 2>/dev/null || true' EXIT
 
-          READY=false
+          # Readiness: der erste erfolgreiche POST legt gleichzeitig den Test-User an
+          ID=""
           for i in $(seq 1 30); do
-            if curl -sf http://localhost:8080/api/version > /dev/null; then
-              READY=true
+            RESP=$(curl -sf -X POST http://localhost:8080/api/users || true)
+            if [ -n "$RESP" ]; then
+              ID=$(echo "$RESP" | python3 -c "import sys,json; print(json.load(sys.stdin)['id'])")
               break
             fi
             sleep 2
           done
-          if [ "$READY" != "true" ]; then
+          if [ -z "$ID" ]; then
             echo "Backend did not become available"
             cat app.log
             exit 1
           fi
 
-          ID=$(curl -sf -X POST http://localhost:8080/api/users | python3 -c "import sys,json; print(json.load(sys.stdin)['id'])")
           curl -sf -X POST http://localhost:8080/api/transactions \
             -H "X-User-Id: $ID" -H "Content-Type: application/json" \
             -d '{"type":"INCOME","amount":100,"description":"CI"}'
@@ -163,7 +164,7 @@ jobs:
         run: |
           READY=false
           for i in $(seq 1 30); do
-            if curl -sf http://localhost:8080/api/version > /dev/null; then
+            if curl -sf -X POST http://localhost:8080/api/users > /dev/null; then
               READY=true
               break
             fi
