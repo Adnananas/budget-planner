@@ -50,12 +50,14 @@
     <module name="OperatorWrap">
       <property name="option" value="NL"/>
     </module>
+
     <module name="EmptyLineSeparator">
       <property name="allowNoEmptyLineBetweenFields" value="true"/>
       <property name="allowMultipleEmptyLines" value="false"/>
       <property name="allowMultipleEmptyLinesInsideClassMembers"
                 value="false"/>
     </module>
+
     <module name="Indentation">
       <property name="basicOffset" value="4"/>
       <property name="braceAdjustment" value="0"/>
@@ -64,4 +66,5 @@
       <property name="arrayInitIndent" value="4"/>
       <property name="lineWrappingIndentation" value="4"/>
     </module>
+  </module>
 </module>
