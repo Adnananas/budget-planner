@@ -1,4 +1,3 @@
-
 name: Release
 
 on:
@@ -20,31 +19,31 @@ jobs:
   release:
     name: Build executables, publish images, deploy
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout repository (Tag-Ref)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.release.tag_name }}
           fetch-depth: 0
 
-      - name: Lowercase owner (für ghcr.io Pflicht)
+      - name: Lowercase owner (ghcr.io verlangt Kleinbuchstaben)
         run: echo "OWNER=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_ENV"
 
       - name: Set up JDK 25
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '25'
           cache: maven
 
-      # `verify` beinhaltet `package` – das zusätzliche `package` aus A
-      # würde die Phase nur doppelt laufen lassen.
+      # `verify` beinhaltet `package`
       - name: Build backend (compile + tests + package)
         working-directory: backend
         run: mvn -B clean verify
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: '24'
           cache: npm
@@ -59,13 +58,11 @@ jobs:
       - name: Zip frontend distribution
         run: cd frontend/dist && zip -r ../../frontend-dist.zip .
 
-      # --- aus A: Checksums für die Release-Assets ---
       - name: Generate checksums
         run: sha256sum backend/target/*.jar frontend-dist.zip > SHA256SUMS
 
-      # --- aus A, mit Idempotenz aus B (`--clobber` ≙ overwrite_files) ---
       - name: Upload assets to release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.TAG }}
           files: |
@@ -74,23 +71,27 @@ jobs:
             SHA256SUMS
           overwrite_files: true
 
-      # --- aus B: Docker-Publishing ---
       - name: Log in to GitHub Container Registry
-        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_ACTOR: ${{ github.actor }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GH_ACTOR" --password-stdin
 
       - name: Build and push Docker images
+        env:
+          PROD_API_URL: ${{ vars.PROD_API_URL }}
+          REPO: ${{ github.repository }}
         run: |
-          SRC="https://github.com/${{ github.repository }}"
+          SRC="https://github.com/${REPO}"
           docker build --label "org.opencontainers.image.source=$SRC" \
             --build-arg APP_VERSION="$TAG" \
             -t "ghcr.io/${OWNER}/budget-backend:${TAG}" ./backend
           docker build --label "org.opencontainers.image.source=$SRC" \
-            --build-arg VITE_API_URL="${{ vars.PROD_API_URL }}" \
+            --build-arg VITE_API_URL="$PROD_API_URL" \
             -t "ghcr.io/${OWNER}/budget-frontend:${TAG}" ./frontend
           docker push "ghcr.io/${OWNER}/budget-backend:${TAG}"
           docker push "ghcr.io/${OWNER}/budget-frontend:${TAG}"
 
-      # --- aus B: Deploy mit Guard, falls Hook fehlt ---
       - name: Deploy to hosting (Render)
         env:
           RENDER_BACKEND_HOOK: ${{ secrets.RENDER_BACKEND_HOOK }}

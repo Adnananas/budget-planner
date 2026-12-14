@@ -7,13 +7,28 @@ on:
         description: 'Release tag to redeploy (for example v1.1.0)'
         required: true
 
+permissions:
+  contents: read
+
+concurrency:
+  group: rollback
+  cancel-in-progress: false
+
 jobs:
   rollback:
     name: Redeploy an earlier release
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
       TAG: ${{ github.event.inputs.tag }}
     steps:
+      - name: Validate tag
+        run: |
+          if ! [[ "$TAG" =~ ^[A-Za-z0-9._-]+$ ]]; then
+            echo "Invalid tag: $TAG"
+            exit 1
+          fi
+
       - name: Lowercase owner
         run: echo "OWNER=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_ENV"
 
@@ -32,5 +47,5 @@ jobs:
             curl -fsS -X POST "${HOOK}&imgURL=${ENC}"
             echo
           }
-          deploy "$RENDER_BACKEND_HOOK" "ghcr.io/${OWNER}/budget-backend:${TAG}"
+          deploy "$RENDER_BACKEND_HOOK"  "ghcr.io/${OWNER}/budget-backend:${TAG}"
           deploy "$RENDER_FRONTEND_HOOK" "ghcr.io/${OWNER}/budget-frontend:${TAG}"
